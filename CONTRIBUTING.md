@@ -173,9 +173,9 @@ the scanner image tag that every template pins, and the report envelope that
 image writes:
 
 ```text
-COMPONENT_VERSION=1.5.2
+COMPONENT_VERSION=1.6.0
 SCANNER_IMAGE=ghcr.io/tooark/security-scanner
-SCANNER_VERSION=1.14
+SCANNER_VERSION=1.15
 REPORT_SCHEMA=ark-report-tools
 REPORT_VERSION=1.3
 ```
