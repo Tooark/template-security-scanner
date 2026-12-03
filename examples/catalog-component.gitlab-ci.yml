@@ -7,8 +7,8 @@
 # yours. $CI_SERVER_FQDN resolves to the instance host, so nothing else changes
 # from one project to another.
 #
-# A component takes the bare version (1.5.2); a remote include takes the tag
-# (v1.5.2).
+# A component takes the bare version (1.6.0); a remote include takes the tag
+# (v1.6.0).
 # =============================================================================
 stages:
   - build
@@ -16,7 +16,7 @@ stages:
 
 include:
   # Full combo on the default branch and on tags.
-  - component: $CI_SERVER_FQDN/tooark/ci-security-scanner/full-scan@1.5.2
+  - component: $CI_SERVER_FQDN/tooark/ci-security-scanner/full-scan@1.6.0
     inputs:
       stage: security
       image: "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
@@ -28,7 +28,7 @@ include:
         - if: $CI_COMMIT_TAG
 
   # Fast feedback on merge requests: secrets and Dockerfile lint only.
-  - component: $CI_SERVER_FQDN/tooark/ci-security-scanner/secret-scan@1.5.2
+  - component: $CI_SERVER_FQDN/tooark/ci-security-scanner/secret-scan@1.6.0
     inputs:
       job_name: "security:secrets-mr"
       stage: security
@@ -37,7 +37,7 @@ include:
       rules:
         - if: $CI_PIPELINE_SOURCE == "merge_request_event"
 
-  - component: $CI_SERVER_FQDN/tooark/ci-security-scanner/dockerfile-lint@1.5.2
+  - component: $CI_SERVER_FQDN/tooark/ci-security-scanner/dockerfile-lint@1.6.0
     inputs:
       job_name: "security:lint-mr"
       stage: security
