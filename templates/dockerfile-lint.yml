@@ -3,9 +3,9 @@
 # -----------------------------------------------------------------------------
 # Hadolint lint of a single Dockerfile.
 #
-# Report/gate split: with the default JSON format the report always contains
-# every level (error, warning, info, style); hadolint_failure_level only
-# decides which levels fail the job.
+# Report/gate split: the JSON report always contains every level (error,
+# warning, info, style), whatever hadolint_format adds next to it;
+# hadolint_failure_level only decides which levels fail the job.
 #
 # To lint several Dockerfiles, include this template once per file with a
 # different job_name and reports_dir.
@@ -28,7 +28,7 @@ spec:
       default: "ghcr.io/tooark/security-scanner"
       description: "Scanner image repository."
     scanner_version:
-      default: "1.15"
+      default: "2.1"
       description: "Scanner image tag. Pin it; latest makes pipelines non-reproducible."
     allow_failure:
       type: boolean
@@ -64,11 +64,11 @@ spec:
       description: "Lowest level that fails the job. Image default: error."
     hadolint_config:
       default: ""
-      description: "Path to a .hadolint.yaml file."
+      description: "Path to a .hadolint.yaml file. A path that does not exist fails the lint."
     hadolint_format:
       default: ""
       options: ["", "json", "tty", "sarif"]
-      description: "Hadolint report format."
+      description: "Hadolint report format. Anything but json is written next to the JSON report."
     hadolint_log_max_findings:
       default: ""
       description: "Maximum findings itemized in the job log. Image default: 20."

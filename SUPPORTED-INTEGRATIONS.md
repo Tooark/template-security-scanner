@@ -15,8 +15,8 @@ filled in; the `bug` template asks for exactly the fields this page indexes.
 
 | Platform                               | How it is consumed                                                                                                    | Status            |
 | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| **GitLab CI — remote include**         | `include: - remote: "https://raw.githubusercontent.com/Tooark/template-security-scanner/v1.6.0/templates/<scan>.yml"` | ✅ Supported      |
-| **GitLab CI — CI/CD Catalog**          | `include: - component: $CI_SERVER_FQDN/tooark/ci-security-scanner/<scan>@1.6.0`                                       | ✅ Supported      |
+| **GitLab CI — remote include**         | `include: - remote: "https://raw.githubusercontent.com/Tooark/template-security-scanner/v2.0.0/templates/<scan>.yml"` | ✅ Supported      |
+| **GitLab CI — CI/CD Catalog**          | `include: - component: $CI_SERVER_FQDN/tooark/ci-security-scanner/<scan>@2.0.0`                                       | ✅ Supported      |
 | **GitLab CI — local copy**             | The files of `templates/` vendored into a project, `include: - local:`                                                | ⚠️ Best effort    |
 | **GitHub Actions**                     | [`Tooark/action-security-scanner`](https://github.com/Tooark/action-security-scanner)                                 | ➡️ Sister project |
 | Jenkins, Azure DevOps, CircleCI, Drone | —                                                                                                                     | ❌ Not covered    |
@@ -85,7 +85,8 @@ One template per scan, each generating one job.
 | Any Trivy scan                                  | Network reach to the vulnerability database, or a `trivy_server`                                                                             |
 
 A shallow clone is the trap worth repeating: Betterleaks walks the history, and
-with a shallow clone it sees almost nothing **and does not complain**.
+with a shallow clone it scans the few commits that were fetched **and passes**.
+One line of the job log is all that says so.
 
 ---
 
@@ -93,7 +94,8 @@ with a shallow clone it sees almost nothing **and does not complain**.
 
 | Component version   | Scanner image                          | Status     |
 | ------------------- | -------------------------------------- | ---------- |
-| `1.6.x`             | `ghcr.io/tooark/security-scanner:1.15` | Current    |
+| `2.0.x`             | `ghcr.io/tooark/security-scanner:2.1`  | Current    |
+| `1.6.x`             | `ghcr.io/tooark/security-scanner:1.15` | Superseded |
 | `1.5.x`             | `ghcr.io/tooark/security-scanner:1.14` | Superseded |
 | `1.4.x`             | `ghcr.io/tooark/security-scanner:1.13` | Superseded |
 | `1.2.x` and `1.3.x` | `ghcr.io/tooark/security-scanner:1.10` | Superseded |
@@ -103,7 +105,9 @@ with a shallow clone it sees almost nothing **and does not complain**.
 `scripts/check-sync.sh` fails CI when any template drifts from it. Overriding
 `scanner_version` to a tag this table does not list is allowed and occasionally
 useful, but it is unsupported: the inputs are written against the variables a
-specific image reads.
+specific image reads. Across a major it is more than unsupported: the 1.x
+images gate and read their files differently, so stay on component `1.6.x` to
+stay on image `1.15`.
 
 Releases up to `1.2.x` were cut together with the GitHub Action, from a
 repository then called `Tooark/ci-security-scanner` and now
@@ -115,12 +119,13 @@ This repository continues from the same history and carries the same tags, so
 
 | Reference | Resolves to                    | Mutable            |
 | --------- | ------------------------------ | ------------------ |
-| `v1.0.0`  | Exactly that release           | No                 |
-| `v1.0`    | Newest patch of 1.0            | Yes                |
-| `v1`      | Newest release of the 1.x line | Yes                |
+| `v2.0.0`  | Exactly that release           | No                 |
+| `v2.0`    | Newest patch of 2.0            | Yes                |
+| `v2`      | Newest release of the 2.x line | Yes                |
 | `main`    | Unreleased work                | Yes — never pin it |
 
-A catalog component takes the bare version: `@1.0.0`, `@1.0`, `@1`.
+A catalog component takes the bare version: `@2.0.0`, `@2.0`, `@2`. `v1` and
+`@1` stay on the last 1.x release and never resolve to a 2.x one.
 
 ---
 
@@ -128,7 +133,7 @@ A catalog component takes the bare version: `@1.0.0`, `@1.0`, `@1`.
 
 | Destination                     | Needed for                             | Avoidable with                                              |
 | ------------------------------- | -------------------------------------- | ----------------------------------------------------------- |
-| `ghcr.io`                       | Pulling the scanner image              | A mirror, via `scanner_image`                               |
+| `ghcr.io`                       | Pulling the scanner image              | A mirror that carries the tag, via `scanner_image`          |
 | Trivy vulnerability database    | Every Trivy scan                       | `trivy_server`, or `TRIVY_SKIP_DB_UPDATE` with a warm cache |
 | `raw.githubusercontent.com`     | A remote include, at pipeline creation | The CI/CD Catalog mirror                                    |
 | `api.github.com` · `github.com` | The catalog mirror's scheduled sync    | —                                                           |
@@ -148,8 +153,8 @@ envelope's `image` object, and keep whatever lands in the reports directory as
 job artifacts.
 
 The authoritative list of supported values for `trivy_format`,
-`hadolint_format`, `betterleaks_format` and `sbom_format` is the `options:`
-block of each input in [`templates/`](templates/), which mirrors the
+`hadolint_format` and `sbom_format` is the `options:` block of each input in
+[`templates/`](templates/), which mirrors the
 [image README](https://github.com/Tooark/base-images/blob/main/security-scanner/README.md).
 
 The templates keep the reports as plain artifacts and do not declare

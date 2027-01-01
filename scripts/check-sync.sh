@@ -269,6 +269,7 @@ version_ref_files=(
   docs/index.html
   examples/*.yml
   catalog-mirror/README.md
+  catalog-mirror/README.pt-BR.md
 )
 
 for file in "${version_ref_files[@]}"; do

@@ -29,7 +29,7 @@ from pathlib import Path
 import component
 from component import REPO_ROOT, yaml
 
-MARKDOWN = ("README.md", "README.pt-BR.md", "catalog-mirror/README.md")
+MARKDOWN = ("README.md", "README.pt-BR.md", "catalog-mirror/README.md", "catalog-mirror/README.pt-BR.md")
 # The example that documents every input; a new input has to land there too.
 REFERENCE = "examples/all-inputs.gitlab-ci.yml"
 YAML_BLOCK = re.compile(r"^ *```ya?ml\n(.*?)^ *```", re.MULTILINE | re.DOTALL)

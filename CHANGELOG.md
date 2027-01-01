@@ -6,6 +6,71 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-31
+
+The scanner image moves to its 2.x line, at 2.1: Betterleaks v2, one exit code
+decided after every tool has run, and a report that tells a clean scan from one
+that did not happen. **Two inputs are gone, and some pipelines that passed will
+fail.** Nothing changes for a pipeline on `v1` or `@1`, which stay on the
+1.x line.
+
+### Before you move from 1.x
+
+| If your include or your project...                                 | Then                                                                                                                                                   |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| passes `scan_path` to `full-scan`                                  | Rename it to `path`. GitLab refuses an include with an input that does not exist, and creates no pipeline                                              |
+| passes `betterleaks_format` to `secret-scan`                       | Remove it, for the same reason. The report is always JSON                                                                                              |
+| sets `trivy_exit_code: "0"` on `full-scan` to block nothing        | Remove it and set the CI/CD variable `ARK_EXIT_CODE: "0"`. The input now covers Trivy alone, so a secret or a Dockerfile error fails the job           |
+| passes `betterleaks_config`                                        | Convert the file to the [v2 format](https://github.com/betterleaks/betterleaks/blob/main/docs/v2_migration.md); one with v1 fields fails the job       |
+| passes `betterleaks_baseline`                                      | Make a new one: run `secret-scan`, review its `betterleaks.json` and commit that file. A v1 baseline fails the job                                     |
+| passes `extra_args` to `secret-scan`                               | Check the flags against Betterleaks v2                                                                                                                 |
+| points an input at a file that may not exist                       | Leave the input empty where there is no file: the job now fails with exit code 2. A missing `betterleaks_config` used to pass without having been read |
+| receives the reports, through `report_url` or as artifacts         | Accept envelope 1.4, and read the secrets from `findings` in the Betterleaks result, which is now an object                                            |
+| reads `match.fingerprint`, or shares the reports                   | It is the plain SHA-256 of the secret, even when redacted. Set `BETTERLEAKS_FINGERPRINT_HMAC_KEY` as a masked variable to key it                       |
+| uses `hadolint_format: "tty"` or `"sarif"`                         | The gate is now `hadolint_failure_level` there too, `error` by default. Set it to `info` to keep blocking on what it blocked on                        |
+| lists exit codes under `allow_failure:` in an override of the job  | `1` is a gate and `2` is a tool that could not run, which used to be `1` as well                                                                       |
+| pulls the scanner from a registry of its own, with `scanner_image` | Copy the tag `2.1` there first                                                                                                                         |
+
+### Changed
+
+- **Scanner image bumped to `ghcr.io/tooark/security-scanner:2.1`**, the new
+  default of `scanner_version`. Betterleaks goes from 1.10.1 to 2.0.3 and
+  Hadolint from 2.15.1 to 2.18.0; Trivy stays at 0.77.0. Not `2.0`: that tag
+  has Betterleaks v2 under the command line of 1.15, and none of what follows.
+- **`trivy_exit_code: "0"` no longer turns off the other gates of
+  `full-scan`**, and also lets the job go on when Trivy itself fails to run.
+  `ARK_EXIT_CODE`, a CI/CD variable without an input, covers every tool;
+  `HADOLINT_EXIT_CODE` and `BETTERLEAKS_EXIT_CODE` cover one.
+- **A tool that cannot run fails the job with exit code 2**, and its report is
+  still written and sent, with `scan_status: "failed"`. Every tool of
+  `full-scan` runs to the end before the job is decided.
+- **The report envelope is `ark-report-tools` 1.4.** It adds `scan_status`,
+  `exit_code` and `steps`.
+- Betterleaks v2 loads no config and no ignore file from the repository unless
+  it is named, and the job log warns about one it found and did not use.
+- `hadolint_format` adds a file next to the JSON report instead of replacing
+  it.
+- The READMEs, the onboarding guide and `examples/` describe all of the above,
+  and the floating tags they name are those of the 2.x line.
+- `SUPPORTED-INTEGRATIONS.md` pairs `2.0.x` with the 2.1 image and marks
+  `1.6.x` as superseded; `SECURITY.md` lists 2.x next to 1.x.
+
+### Removed
+
+- **`scan_path`, the input of `full-scan`**, deprecated since 1.5.0 in favour
+  of `path`.
+- **`betterleaks_format`, the input of `secret-scan`.** Betterleaks v2 writes
+  JSON only, and the image ignores the variable behind it.
+
+### Catalog mirror
+
+- `catalog-mirror/.gitlab-ci.yml` did not change, so **a mirror has nothing to
+  fetch**: its next `sync` publishes 2.0.0 next to the 1.x versions.
+- `catalog-mirror/README.md` says what a new major does to a mirror and to the
+  projects behind it, and how to copy the scanner image, which `sync` does not
+  bring, to a registry of your own.
+- `catalog-mirror/README.pt-BR.md` is that README in Portuguese.
+
 ## [1.6.0] - 2026-12-02
 
 The scanner image moves to 1.15, which only updates Trivy. No input is added
@@ -587,7 +652,8 @@ a tag — this content first reached consumers as part of 1.1.0.
   socket mount, unredacted Betterleaks output, and Trivy's secret scanner
   writing findings into an uploaded artifact.
 
-[Unreleased]: https://github.com/Tooark/template-security-scanner/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/Tooark/template-security-scanner/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/Tooark/template-security-scanner/compare/v1.6.0...v2.0.0
 [1.6.0]: https://github.com/Tooark/template-security-scanner/compare/v1.5.2...v1.6.0
 [1.5.2]: https://github.com/Tooark/template-security-scanner/compare/v1.5.1...v1.5.2
 [1.5.1]: https://github.com/Tooark/template-security-scanner/compare/v1.5.0..v1.5.1

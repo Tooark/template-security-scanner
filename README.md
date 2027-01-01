@@ -34,7 +34,7 @@ GitLab CI/CD templates that run the Tooark
 [`security-scanner`](https://github.com/Tooark/base-images/tree/main/security-scanner)
 image — **Trivy** (vulnerabilities), **Hadolint** (Dockerfile lint) and
 **Betterleaks** (secret detection) behind one `ark-tools` CLI, producing a
-single `ark-report-tools v1.3` report.
+single `ark-report-tools v1.4` report.
 
 Seven templates in [`templates/`](templates/), one job each. Include one, pass
 inputs, and the pipeline gets the scan, the failure gates, a cached
@@ -98,7 +98,7 @@ Works on gitlab.com and on any instance that can reach
 
 ```yaml
 include:
-  - remote: "https://raw.githubusercontent.com/Tooark/template-security-scanner/v1.6.0/templates/full-scan.yml"
+  - remote: "https://raw.githubusercontent.com/Tooark/template-security-scanner/v2.0.0/templates/full-scan.yml"
 ```
 
 That one include adds a `security:full-scan` job to the `test` stage. With no
@@ -110,7 +110,7 @@ To include the container image the pipeline has built:
 
 ```yaml
 include:
-  - remote: "https://raw.githubusercontent.com/Tooark/template-security-scanner/v1.6.0/templates/full-scan.yml"
+  - remote: "https://raw.githubusercontent.com/Tooark/template-security-scanner/v2.0.0/templates/full-scan.yml"
     inputs:
       stage: test
       image: "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
@@ -128,7 +128,7 @@ has published a version to yours:
 
 ```yaml
 include:
-  - component: $CI_SERVER_FQDN/tooark/ci-security-scanner/full-scan@1.6.0
+  - component: $CI_SERVER_FQDN/tooark/ci-security-scanner/full-scan@2.0.0
     inputs:
       image: "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
       trivy_severity: "CRITICAL,HIGH"
@@ -180,7 +180,7 @@ the `ark-tools` command of the same name inside the image.
 | [`config-scan.yml`](templates/config-scan.yml)         | Trivy       | IaC / misconfiguration scan                                   | `path`             |
 | [`repo-scan.yml`](templates/repo-scan.yml)             | Trivy       | Repository scan; accepts a remote URL                         | `target`           |
 | [`dockerfile-lint.yml`](templates/dockerfile-lint.yml) | Hadolint    | Lint of one Dockerfile                                        | `dockerfile`       |
-| [`secret-scan.yml`](templates/secret-scan.yml)         | Betterleaks | Secrets in the working tree and the git history               | `path`, `no_git`   |
+| [`secret-scan.yml`](templates/secret-scan.yml)         | Betterleaks | Secrets in the git history, or in the files with `no_git`     | `path`, `no_git`   |
 
 `full-scan` without an `image` skips the image step; the other steps can be
 turned off with `skip_lint` and `skip_secrets`.
@@ -189,7 +189,17 @@ turned off with `skip_lint` and `skip_secrets`.
 
 ## 🚦 Failure gates
 
-A tripped gate fails the job, and with it the pipeline.
+A tripped gate fails the job, and with it the pipeline. So does a tool that
+could not run: every tool runs to the end first, and the exit code of the job
+tells the two apart.
+
+| Exit code | Meaning                                                                                                              |
+| --------- | -------------------------------------------------------------------------------------------------------------------- |
+| `0`       | Nothing blocked, or what failed is set not to fail the job                                                           |
+| `1`       | A gate tripped: there are findings                                                                                   |
+| `2`       | The scan is incomplete: a tool failed, or an input names a file that does not exist or that the tool does not accept |
+
+The gates:
 
 | Tool        | Fails when                                                     | Turn it off with                        |
 | ----------- | -------------------------------------------------------------- | --------------------------------------- |
@@ -201,8 +211,18 @@ The report and the gate are separate settings: `trivy_severity` decides what is
 written to the report, `trivy_severity_fail` what fails the job. The same split
 applies to `trivy_ignore_unfixed` and `trivy_ignore_unfixed_fail`.
 
+**`trivy_exit_code: "0"` is about Trivy alone, and about more than its gate.**
+A Trivy that fails to run does not fail the job either; the log then says
+`EXECUTION FAILED` and the report `scan_status: "failed"`. Up to component 1.6
+the same input also turned off the Hadolint and Betterleaks gates of
+`full-scan`, and no longer does. For a job that only reports, set the CI/CD
+variable `ARK_EXIT_CODE: "0"`, which covers the three tools and has no input;
+`HADOLINT_EXIT_CODE` and `BETTERLEAKS_EXIT_CODE` do it for one. The other two
+switches of the table turn off the gate and nothing else: a tool that fails to
+run still fails the job.
+
 `allow_failure: true` keeps every gate but lets the pipeline continue: the job
-ends in a warning instead of a failure.
+ends in a warning instead of a failure, whatever its exit code.
 
 ---
 
@@ -221,19 +241,19 @@ among them take a quoted `"true"` or `"false"`.
 
 On every template.
 
-| Input                 | Default                           | Notes                                                        |
-| --------------------- | --------------------------------- | ------------------------------------------------------------ |
-| `job_name`            | `security:<template>`             | Change it to include the same template more than once        |
-| `stage`               | `test`                            | The stage must exist in the pipeline                         |
-| `rules`               | `[{when: on_success}]`            | Replace to control when the scan runs                        |
-| `tags`                | `[]`                              | Runner tags; empty means any runner                          |
-| `timeout`             | `1h`                              | `15m` on `dockerfile-lint`                                   |
-| `allow_failure`       | `false`                           | Let the pipeline continue when a gate trips                  |
-| `reports_dir`         | `scan-reports`                    | Where reports are written, relative to the project directory |
-| `artifacts_expire_in` | `7 days`                          | How long the report artifacts are kept                       |
-| `scanner_image`       | `ghcr.io/tooark/security-scanner` | Change it to pull from a mirror                              |
-| `scanner_version`     | `1.15`                            | Image tag. Pin it; `latest` makes pipelines non-reproducible |
-| `extra_args`          | —                                 | Extra flags forwarded to the underlying tool after `--`      |
+| Input                 | Default                           | Notes                                                           |
+| --------------------- | --------------------------------- | --------------------------------------------------------------- |
+| `job_name`            | `security:<template>`             | Change it to include the same template more than once           |
+| `stage`               | `test`                            | The stage must exist in the pipeline                            |
+| `rules`               | `[{when: on_success}]`            | Replace to control when the scan runs                           |
+| `tags`                | `[]`                              | Runner tags; empty means any runner                             |
+| `timeout`             | `1h`                              | `15m` on `dockerfile-lint`                                      |
+| `allow_failure`       | `false`                           | Let the pipeline continue when a gate trips                     |
+| `reports_dir`         | `scan-reports`                    | Where reports are written, relative to the project directory    |
+| `artifacts_expire_in` | `7 days`                          | How long the report artifacts are kept                          |
+| `scanner_image`       | `ghcr.io/tooark/security-scanner` | Change it to pull from a mirror, which must carry the tag below |
+| `scanner_version`     | `2.1`                             | Image tag. Pin it; `latest` makes pipelines non-reproducible    |
+| `extra_args`          | —                                 | Extra flags forwarded to the underlying tool after `--`         |
 
 ### What to scan
 
@@ -241,7 +261,6 @@ On every template.
 | -------------- | ---------------------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
 | `image`        | —                            | `full-scan`, `image-scan`                                    | Image reference. Empty skips the image step of `full-scan`; required by `image-scan`                     |
 | `path`         | `$CI_PROJECT_DIR`            | `full-scan`, `filesystem-scan`, `config-scan`, `secret-scan` | Directory to scan. In `full-scan`, the project path scanned for vulnerabilities, secrets and Dockerfiles |
-| `scan_path`    | —                            | `full-scan`                                                  | **Deprecated**, removed in 2.0.0: the former name of `path`. See the note below the table                |
 | `target`       | `$CI_PROJECT_DIR`            | `repo-scan`                                                  | Local path or remote repository URL                                                                      |
 | `dockerfile`   | `$CI_PROJECT_DIR/Dockerfile` | `dockerfile-lint`                                            | The one Dockerfile to lint                                                                               |
 | `dockerfiles`  | `Dockerfile`                 | `full-scan`                                                  | Comma-separated Dockerfiles, relative to `path`                                                          |
@@ -249,16 +268,10 @@ On every template.
 | `skip_image`   | `false`                      | `full-scan`                                                  | Skip the Trivy image step                                                                                |
 | `skip_lint`    | `false`                      | `full-scan`                                                  | Skip the Hadolint step                                                                                   |
 | `skip_secrets` | `false`                      | `full-scan`                                                  | Skip the Betterleaks step                                                                                |
-| `no_git`       | `false`                      | `secret-scan`                                                | Scan only the working tree, not the git history                                                          |
+| `no_git`       | `false`                      | `secret-scan`                                                | Scan the files of the working tree instead of the git history                                            |
 | `git_depth`    | `0`                          | `full-scan`, `repo-scan`, `secret-scan`                      | Clone depth. Keep `0` so Betterleaks can walk the whole history                                          |
 | `sbom`         | `false`                      | `full-scan`, `image-scan`, `filesystem-scan`                 | Also generate an SBOM; see [Reports](#-reports) for what it describes                                    |
 | `sbom_format`  | `cyclonedx`                  | same as `sbom`                                               | `cyclonedx` or `spdx-json`                                                                               |
-
-`scan_path` is what `full-scan` called `path` up to 1.4; the name now matches
-the other templates and the GitHub Action. A pipeline that still passes
-`scan_path` scans the same directory as before, and the job log says the input
-is deprecated. When both are set, `path` wins. `scan_path` is removed in
-2.0.0: rename it the next time you touch the include.
 
 ### Trivy
 
@@ -270,12 +283,12 @@ On `full-scan`, `image-scan`, `filesystem-scan`, `config-scan` and `repo-scan`.
 | `trivy_severity_fail`       | `HIGH,CRITICAL`                    | Severities that trip the gate                                                       |
 | `trivy_ignore_unfixed`      | `false`                            | Drop vulnerabilities without a fix from the report. Not on `config-scan`            |
 | `trivy_ignore_unfixed_fail` | `true`                             | Gate only on vulnerabilities that have a fix. Not on `config-scan`                  |
-| `trivy_exit_code`           | `1`                                | `0` disables the Trivy gate                                                         |
+| `trivy_exit_code`           | `1`                                | `0` keeps Trivy from failing the job; see [Failure gates](#-failure-gates)          |
 | `trivy_format`              | `json`                             | `json`, `sarif` or `table`; also `cyclonedx` or `spdx-json` except on `config-scan` |
 | `trivy_scanners`            | Trivy's own                        | E.g. `vuln,secret,misconfig,license`. Not on `config-scan`                          |
 | `trivy_timeout`             | `10m`                              | E.g. `15m`                                                                          |
 | `trivy_server`              | —                                  | Trivy server endpoint; set `TRIVY_TOKEN` as a masked variable. Not on `config-scan` |
-| `trivy_ignorefile`          | auto-detected                      | Path to a `.trivyignore` file                                                       |
+| `trivy_ignorefile`          | auto-detected                      | Path to a `.trivyignore` file, which must exist                                     |
 
 ### Hadolint
 
@@ -284,22 +297,31 @@ On `dockerfile-lint` and `full-scan`.
 | Input                       | Image default | Notes                                                                |
 | --------------------------- | ------------- | -------------------------------------------------------------------- |
 | `hadolint_failure_level`    | `error`       | Lowest level that fails: `error`, `warning`, `info`, `style`, `none` |
-| `hadolint_config`           | —             | Path to a `.hadolint.yaml` file                                      |
-| `hadolint_format`           | `json`        | `json`, `tty` or `sarif`                                             |
+| `hadolint_config`           | —             | Path to a `.hadolint.yaml` file, which must exist                    |
+| `hadolint_format`           | `json`        | `json`, `tty` or `sarif`; the JSON report is always written too      |
 | `hadolint_log_max_findings` | `20`          | Findings itemized in the log. `dockerfile-lint` only                 |
 
 ### Betterleaks
 
 On `secret-scan` and `full-scan`.
 
-| Input                          | Image default | Notes                                                             |
-| ------------------------------ | ------------- | ----------------------------------------------------------------- |
-| `betterleaks_fail_on_findings` | `true`        | Fail when a secret is detected                                    |
-| `betterleaks_redact`           | `100`         | Percentage of each secret masked in the report (`0`–`100`)        |
-| `betterleaks_baseline`         | —             | Path to a `betterleaks-baseline.json` with accepted findings      |
-| `betterleaks_config`           | —             | Path to a `.betterleaks.toml` file                                |
-| `betterleaks_format`           | `json`        | `json`, `csv`, `junit`, `sarif` or `template`. `secret-scan` only |
-| `betterleaks_log_max_findings` | `20`          | Findings itemized in the log. `secret-scan` only                  |
+| Input                          | Image default | Notes                                                                            |
+| ------------------------------ | ------------- | -------------------------------------------------------------------------------- |
+| `betterleaks_fail_on_findings` | `true`        | Fail when a secret is detected                                                   |
+| `betterleaks_redact`           | `100`         | Percentage of each secret masked in the report (`0`–`100`)                       |
+| `betterleaks_baseline`         | —             | Path to a `betterleaks.json` of an earlier scan (v2), whose secrets are accepted |
+| `betterleaks_config`           | —             | Path to a config file in the Betterleaks v2 format                               |
+| `betterleaks_log_max_findings` | `20`          | Findings itemized in the log. `secret-scan` only                                 |
+
+The image runs Betterleaks v2, which loads nothing from the repository by
+itself. A `.betterleaks.toml`, a `.gitleaks.toml` or a `.betterleaksignore`
+counts only when it is named, and the job log warns about one it found and did
+not use. A baseline written by v1, or a config with fields that only v1 had,
+fails the job. The report is always JSON.
+
+To accept a few secrets without a baseline, list their fingerprints in a file,
+one per line, and name it in the CI/CD variable `BETTERLEAKS_IGNORE_FILE`,
+which has no input.
 
 ### Report webhook
 
@@ -328,10 +350,16 @@ own report** when it finishes, a tripped gate included:
 
 Until component 1.4, which ran scanner image 1.13, only `full-scan` sent
 anything; the other templates accepted `report_url` and stayed silent. A
-collector now has three things to tell apart:
+collector has four things to tell apart:
 
 - **Which scan the envelope comes from.** Its `command` field says so. A
-  single scan carries its result in `report`, `full-scan` in `results`.
+  single scan carries its result in `report`, `full-scan` in `results`. The
+  result of Betterleaks is an object with the secrets under `findings`; up to
+  component 1.6 it was the array itself.
+- **Clean or not scanned.** `scan_status` is `"failed"` when a tool could not
+  run, and its result is then `null`. `steps` has one entry per tool, with what
+  its gate decided. An empty result is a clean one only with
+  `scan_status: "success"`.
 - **Report or SBOM.** Every request carries the header `X-Ark-Payload: report`
   or `X-Ark-Payload: sbom`. Both bodies are `application/json`, and the SBOM
   is sent bare, CycloneDX or SPDX, with no envelope around it. It goes to
@@ -374,8 +402,9 @@ the job fails.
 
 The envelope is the stable format: tool output wrapped with the scan target,
 the project, the commit and the scanner image that produced it. It is what
-`report_url` receives. A `trivy_format` other than `json` adds a converted
-copy next to the JSON report, such as `trivy-filesystem.sarif`.
+`report_url` receives. A `trivy_format` or a `hadolint_format` other than
+`json` adds a copy in that format next to the JSON report, such as
+`trivy-filesystem.sarif`.
 
 `sbom: true` adds one more file. What it describes depends on the job:
 
@@ -412,8 +441,8 @@ variables:
   HADOLINT_FAILURE_LEVEL: "warning"
 
 include:
-  - remote: "https://raw.githubusercontent.com/Tooark/template-security-scanner/v1.6.0/templates/filesystem-scan.yml"
-  - remote: "https://raw.githubusercontent.com/Tooark/template-security-scanner/v1.6.0/templates/dockerfile-lint.yml"
+  - remote: "https://raw.githubusercontent.com/Tooark/template-security-scanner/v2.0.0/templates/filesystem-scan.yml"
+  - remote: "https://raw.githubusercontent.com/Tooark/template-security-scanner/v2.0.0/templates/dockerfile-lint.yml"
 ```
 
 The job runs inside the scanner image, so every CI/CD variable reaches the
@@ -435,7 +464,8 @@ _Settings > CI/CD > Variables_, on the project or the group, and the job picks
 them up:
 
 `TRIVY_TOKEN`, `TRIVY_USERNAME`, `TRIVY_PASSWORD`, `REPORT_TOKEN`,
-`REPORT_HEADERS`, `REPORT_SBOM_TOKEN`, `REPORT_SBOM_HEADERS`.
+`REPORT_HEADERS`, `REPORT_SBOM_TOKEN`, `REPORT_SBOM_HEADERS`,
+`BETTERLEAKS_FINGERPRINT_HMAC_KEY`.
 
 A URL is not a secret and has an input, `report_url` or `report_sbom_url`. One
 that carries a credential of its own, in the query string for instance, is a
@@ -471,7 +501,7 @@ by redeclaring the generated job:
 
 ```yaml
 include:
-  - remote: "https://raw.githubusercontent.com/Tooark/template-security-scanner/v1.6.0/templates/image-scan.yml"
+  - remote: "https://raw.githubusercontent.com/Tooark/template-security-scanner/v2.0.0/templates/image-scan.yml"
     inputs:
       image: "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
 
@@ -488,8 +518,8 @@ other in a later job that downloads both:
 
 ```yaml
 include:
-  - remote: "https://raw.githubusercontent.com/Tooark/template-security-scanner/v1.6.0/templates/dockerfile-lint.yml"
-  - remote: "https://raw.githubusercontent.com/Tooark/template-security-scanner/v1.6.0/templates/dockerfile-lint.yml"
+  - remote: "https://raw.githubusercontent.com/Tooark/template-security-scanner/v2.0.0/templates/dockerfile-lint.yml"
+  - remote: "https://raw.githubusercontent.com/Tooark/template-security-scanner/v2.0.0/templates/dockerfile-lint.yml"
     inputs:
       job_name: "security:dockerfile-lint-worker"
       dockerfile: "$CI_PROJECT_DIR/docker/Dockerfile.worker"
@@ -500,28 +530,32 @@ include:
 
 ```yaml
 include:
-  - remote: "https://raw.githubusercontent.com/Tooark/template-security-scanner/v1.6.0/templates/secret-scan.yml"
+  - remote: "https://raw.githubusercontent.com/Tooark/template-security-scanner/v2.0.0/templates/secret-scan.yml"
     inputs:
       rules:
         - if: $CI_PIPELINE_SOURCE == "merge_request_event"
 ```
 
-**Accept a known finding.** Commit a `.trivyignore` at the project root — it is
-picked up automatically — or a Betterleaks baseline:
+**Accept a known finding.** For Trivy, commit a `.trivyignore` at the project
+root; it is picked up automatically. For Betterleaks, a baseline is the report
+of an earlier scan: download `betterleaks.json` from the artifacts of a
+`secret-scan`, review it — every secret in it is accepted, wherever it
+appears — and commit it under the name you pass:
 
 ```yaml
 include:
-  - remote: "https://raw.githubusercontent.com/Tooark/template-security-scanner/v1.6.0/templates/secret-scan.yml"
+  - remote: "https://raw.githubusercontent.com/Tooark/template-security-scanner/v2.0.0/templates/secret-scan.yml"
     inputs:
       betterleaks_baseline: ".security/betterleaks-baseline.json"
 ```
 
 **Report without blocking.** `allow_failure: true` turns a tripped gate into a
-warning on the pipeline:
+warning on the pipeline. To have the job pass instead, set the CI/CD variable
+`ARK_EXIT_CODE: "0"`; see [Failure gates](#-failure-gates).
 
 ```yaml
 include:
-  - remote: "https://raw.githubusercontent.com/Tooark/template-security-scanner/v1.6.0/templates/filesystem-scan.yml"
+  - remote: "https://raw.githubusercontent.com/Tooark/template-security-scanner/v2.0.0/templates/filesystem-scan.yml"
     inputs:
       allow_failure: true
 ```
@@ -533,7 +567,7 @@ the same token: the SBOM upload never uses the report one.
 
 ```yaml
 include:
-  - remote: "https://raw.githubusercontent.com/Tooark/template-security-scanner/v1.6.0/templates/full-scan.yml"
+  - remote: "https://raw.githubusercontent.com/Tooark/template-security-scanner/v2.0.0/templates/full-scan.yml"
     inputs:
       image: "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
       sbom: true
@@ -607,7 +641,7 @@ a CI/CD variable to record one, which makes `image.reference` an immutable
 
 ## 🔐 Security notes
 
-Three things are worth knowing before you wire this into a pipeline that holds
+Four things are worth knowing before you wire this into a pipeline that holds
 credentials.
 
 **Reports can contain the secrets they found.** Two settings turn an artifact
@@ -617,9 +651,17 @@ report. Artifacts are downloadable by everyone with read access to the project,
 so leave redaction at its default unless the artifact destination is as
 restricted as the secrets themselves.
 
-**Floating tags are mutable by design.** Each release force-moves `v1` and
-`v1.0`, so pinning either means code you have not reviewed runs in your
-pipeline after the next release. `v1.0.0` is never moved, but a GitHub tag can
+**A redacted secret still leaves its fingerprint.** `match.fingerprint` in the
+Betterleaks report is the plain SHA-256 of the secret, whatever
+`betterleaks_redact` says, so a short or common password can be guessed from
+it. That holds for the artifact, for what `report_url` receives and for a
+baseline committed to the repository. Set `BETTERLEAKS_FINGERPRINT_HMAC_KEY`
+as a masked CI/CD variable to have a keyed hash there; a baseline or an ignore
+file then matches only when it was made with the same key.
+
+**Floating tags are mutable by design.** Each release force-moves `v2` and
+`v2.0`, so pinning either means code you have not reviewed runs in your
+pipeline after the next release. `v2.0.0` is never moved, but a GitHub tag can
 in principle be rewritten by anyone with push access; a remote include pinned
 to a commit SHA is the only fully immutable reference:
 
@@ -656,13 +698,18 @@ tags so consumers can track a line without editing pipelines on every patch:
 
 | Reference | Resolves to                    | Use when                           |
 | --------- | ------------------------------ | ---------------------------------- |
-| `v1.0.0`  | Exactly that release           | Reproducible pipelines             |
-| `v1.0`    | Newest patch of 1.0            | Automatic patch updates            |
-| `v1`      | Newest release of the 1.x line | Automatic minor and patch updates  |
+| `v2.0.0`  | Exactly that release           | Reproducible pipelines             |
+| `v2.0`    | Newest patch of 2.0            | Automatic patch updates            |
+| `v2`      | Newest release of the 2.x line | Automatic minor and patch updates  |
 | `main`    | Unreleased work                | Never in a pipeline you care about |
 
-A catalog component takes the bare version instead — `@1.0.0`, `@1.0`, `@1` —
+A catalog component takes the bare version instead — `@2.0.0`, `@2.0`, `@2` —
 because that is how the catalog names releases.
+
+A new major never arrives by itself: `v1` and `@1` stay on the last 1.x
+release. Moving to 2.x is an edit of the include, and the
+[release notes of 2.0.0](https://github.com/Tooark/template-security-scanner/releases/tag/v2.0.0)
+list what to check when you make it.
 
 [`VERSION`](VERSION) is the single source of truth for both the component
 version and the scanner image tag that every template pins.
@@ -706,9 +753,15 @@ it. Every template sets `entrypoint: [""]`; removing it in an override breaks
 the job before the script runs.
 
 **`GIT_DEPTH: "0"` matters for secret scanning.** Betterleaks walks the git
-history. With GitLab's default shallow clone it silently sees almost nothing.
+history. With GitLab's default shallow clone it scans the few commits that were
+fetched and the job passes; one line of the log is all that says so.
 The templates set `git_depth: "0"`; lower it only when the history is too large
 to clone and you accept scanning less.
+
+**A file an input names must exist.** `betterleaks_config`,
+`betterleaks_baseline`, `trivy_ignorefile` and `hadolint_config` fail the job
+with exit code 2 when they point at nothing. Leave the input empty in a
+project that has no such file.
 
 **The stage must exist.** The default is `test`, which every pipeline has
 unless it declares `stages:` without it. A pipeline with its own stage list

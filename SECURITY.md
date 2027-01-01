@@ -49,11 +49,12 @@ We follow the principles of
 
 | Version | Supported |
 | ------- | --------- |
+| `2.x`   | ✅        |
 | `1.x`   | ✅        |
 | `< 1.0` | ❌        |
 
-Security fixes land on the newest release of the supported line. The floating
-`v1` and `v1.0` tags are force-moved on each release, so a pipeline pinned to
+Security fixes land on the newest release of a supported line. The floating
+`v2` and `v2.0` tags are force-moved on each release, so a pipeline pinned to
 either picks the fix up automatically; a pipeline pinned to an exact patch
 must be updated by hand.
 
@@ -86,6 +87,8 @@ configuration can open. These are choices the consumer makes, not defects:
 
 - `betterleaks_redact: "0"` writes detected secrets to the report in
   cleartext. The default is `100`.
+- The Betterleaks report carries the plain SHA-256 of each secret, redacted or
+  not, unless `BETTERLEAKS_FINGERPRINT_HMAC_KEY` is set.
 - Adding `secret` to `trivy_scanners` puts Trivy's secret findings into the
   uploaded artifact, which anyone with read access to the project can download.
 
@@ -113,8 +116,8 @@ it would itself disclose a live secret.
 
 ## A note on pinning
 
-Each release force-moves `v1` and `v1.0`. Pinning either means code you have
-not reviewed runs in your pipeline after the next release. `v1.0.0` is never
+Each release force-moves `v2` and `v2.0`. Pinning either means code you have
+not reviewed runs in your pipeline after the next release. `v2.0.0` is never
 moved, but a GitHub tag can in principle be rewritten by anyone with push
 access; a remote include pinned to a commit SHA is the only fully immutable
 reference.

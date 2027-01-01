@@ -1,5 +1,7 @@
 # Mirror project for a self-hosted CI/CD Catalog
 
+🌍 **Languages:** ![USA Flag](https://flagcdn.com/w20/us.png) **English (this file)** · [![Brazil Flag](https://flagcdn.com/w20/br.png) Português](README.pt-BR.md)
+
 GitLab only lists components that live in a project on the GitLab instance
 itself, so a GitHub repository cannot be published to the catalog directly.
 This directory holds the pipeline for a small mirror project that closes that
@@ -151,7 +153,7 @@ Once the first release lands, projects on the instance include it by path:
 
 ```yaml
 include:
-  - component: $CI_SERVER_FQDN/tooark/ci-security-scanner/full-scan@1.6.0
+  - component: $CI_SERVER_FQDN/tooark/ci-security-scanner/full-scan@2.0.0
     inputs:
       image: "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
       trivy_severity: "CRITICAL,HIGH"
@@ -168,17 +170,52 @@ catalog:
 
 | Reference  | Resolves to                     | Use when                           |
 | ---------- | ------------------------------- | ---------------------------------- |
-| `@1.3.1`   | Exactly that version            | Reproducible pipelines             |
-| `@1.3`     | Newest 1.3.x in the catalog     | Automatic patch updates            |
-| `@1`       | Newest 1.x.x in the catalog     | Automatic minor and patch updates  |
+| `@2.0.0`   | Exactly that version            | Reproducible pipelines             |
+| `@2.0`     | Newest 2.0.x in the catalog     | Automatic patch updates            |
+| `@2`       | Newest 2.x.x in the catalog     | Automatic minor and patch updates  |
 | `@~latest` | Newest version, a new major too | Never in a pipeline you care about |
 
 These are not tags: the mirror pushes only the full version, and needs no
-floating `1` or `1.3` tag to follow the upstream `v1` and `v1.3`. A new patch
-reaches `@1.3` and `@1` as soon as its release job publishes it.
+floating `2` or `2.0` tag to follow the upstream `v2` and `v2.0`. A new patch
+reaches `@2.0` and `@2` as soon as its release job publishes it.
 
 The catalog starts at 1.1.0, the first version upstream published as a
 release; there is no `@1.0.0` to pin.
+
+### When upstream releases a new major
+
+`sync` publishes 2.0.0 like any other release, and needs no change for it: the
+default branch moves to it, and the page of the catalog with it. The projects
+that include the component do not. `@1`, `@1.6` and `@1.6.0` keep resolving to
+the 1.x releases, which stay in the catalog; only `@~latest` crosses over. A
+project moves when someone edits its include, with the
+[release notes of 2.0.0](https://github.com/Tooark/template-security-scanner/releases/tag/v2.0.0)
+at hand: an include that passes an input the new major removed is refused, and
+its pipeline is not created.
+
+A fix to 1.x released after 2.0.0 is published too, by its tag alone.
+
+### The scanner image is not mirrored
+
+`sync` copies the templates and not the image they run. Each release pins a tag
+of `ghcr.io/tooark/security-scanner`, so an instance that pulls it from a
+registry of its own, through the `scanner_image` input, needs that tag there
+before a project moves to the release. Until then the job fails to start, on
+the image pull.
+
+The `VERSION` that `sync` writes to the mirror names the tag. From a clone of
+the mirror, with docker signed in to that registry, this copies it for every
+architecture:
+
+```bash
+git pull
+. ./VERSION
+docker buildx imagetools create \
+  --tag "registry.example.com/security-scanner:$SCANNER_VERSION" \
+  "$SCANNER_IMAGE:$SCANNER_VERSION"
+```
+
+Keep the older tags there for as long as a project includes an older component.
 
 ## Updating the mirror's own pipeline
 
@@ -250,3 +287,4 @@ becomes catalog version `1.2.3`.
 | The catalog page shows includes of `raw.githubusercontent.com`   | The newest version was published by a `.gitlab-ci.yml` from before the rewrite. [Update the file](#updating-the-mirrors-own-pipeline); the page follows with the next upstream release                                                                                                                                   |
 | No pipeline starts for a branch or a tag                         | Expected for any branch but the default one, and for a tag that is not a bare `MAJOR.MINOR.PATCH`: `workflow:rules` leaves both out                                                                                                                                                                                      |
 | `sync` sits in _waiting for resource_                            | Another `sync` is running; the two share a `resource_group`. It starts when the first one ends                                                                                                                                                                                                                           |
+| A project that moved to a new version fails to pull the image    | Its `scanner_image` points at a registry without the tag that version pins. [Copy it](#the-scanner-image-is-not-mirrored)                                                                                                                                                                                                |
