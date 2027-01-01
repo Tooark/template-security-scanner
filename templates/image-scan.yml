@@ -24,7 +24,7 @@ spec:
       default: "ghcr.io/tooark/security-scanner"
       description: "Scanner image repository."
     scanner_version:
-      default: "1.15"
+      default: "2.1"
       description: "Scanner image tag. Pin it; latest makes pipelines non-reproducible."
     allow_failure:
       type: boolean
@@ -81,7 +81,7 @@ spec:
     trivy_exit_code:
       default: ""
       options: ["", "0", "1"]
-      description: "Set to 0 to disable the Trivy gate entirely."
+      description: "Set to 0 to only report: neither a finding nor a Trivy that fails to run fails the job."
     trivy_format:
       default: ""
       options: ["", "json", "sarif", "table", "cyclonedx", "spdx-json"]
@@ -97,7 +97,7 @@ spec:
       description: "Trivy server endpoint. Set TRIVY_TOKEN as a masked CI/CD variable."
     trivy_ignorefile:
       default: ""
-      description: "Path to a .trivyignore file."
+      description: "Path to a .trivyignore file. A path that does not exist fails the scan."
     # --- webhook --------------------------------------------------------------
     report_url:
       default: ""

@@ -69,6 +69,7 @@ CASES = [
             "HADOLINT_FAILURE_LEVEL": None,
             "BETTERLEAKS_REDACT": None,
         },
+        log_includes="no image input -> FULL_SCAN_SKIP_IMAGE=true",
     ),
     dict(
         name="full-scan with an image, an SBOM and tool inputs",
@@ -130,30 +131,12 @@ CASES = [
         inputs={"extra_args": "--skip-dirs * --debug"},
         argv=["full-scan", "--", "--skip-dirs", "*", "--debug"],
     ),
-    # --- full-scan: path, and scan_path as its deprecated name -----------------
     dict(
         name="full-scan scans the path it is given",
         template="full-scan",
         inputs={"path": "services/api"},
         argv=["full-scan"],
         env={"FULL_SCAN_PATH": "services/api"},
-        log_excludes="scan_path",
-    ),
-    dict(
-        name="scan_path still names the path, and the job log says it is deprecated",
-        template="full-scan",
-        inputs={"scan_path": "services/api"},
-        argv=["full-scan"],
-        env={"FULL_SCAN_PATH": "services/api"},
-        log_includes="scan_path input is deprecated and will be removed in 2.0.0",
-    ),
-    dict(
-        name="path wins over the deprecated scan_path",
-        template="full-scan",
-        inputs={"path": "services/api", "scan_path": "legacy"},
-        argv=["full-scan"],
-        env={"FULL_SCAN_PATH": "services/api"},
-        log_includes="ignored here because path is set too",
     ),
     dict(
         name="the default path still wins over a FULL_SCAN_PATH variable",
@@ -161,7 +144,16 @@ CASES = [
         variables={"FULL_SCAN_PATH": "elsewhere"},
         argv=["full-scan"],
         env={"FULL_SCAN_PATH": PROJECT_DIR},
-        log_excludes="scan_path",
+    ),
+    # --- the exit code -----------------------------------------------------------
+    # The image falls back from TRIVY_EXIT_CODE to ARK_EXIT_CODE, so a blank
+    # trivy_exit_code must not set the first: it would override the second.
+    dict(
+        name="ARK_EXIT_CODE set by the project covers every tool while trivy_exit_code is blank",
+        template="full-scan",
+        variables={"ARK_EXIT_CODE": "0"},
+        argv=["full-scan"],
+        env={"ARK_EXIT_CODE": "0", "TRIVY_EXIT_CODE": None},
     ),
     # --- image-scan ------------------------------------------------------------
     dict(
@@ -263,6 +255,13 @@ CASES = [
         stub_exit=1,
         exit_code=1,
         argv=["secret-scan", PROJECT_DIR],
+    ),
+    dict(
+        name="a tool that cannot run fails the job with 2, not with the 1 of a gate",
+        template="full-scan",
+        stub_exit=2,
+        exit_code=2,
+        argv=["full-scan"],
     ),
     dict(
         name="a secret set as a masked CI/CD variable reaches the scanner untouched",

@@ -32,7 +32,7 @@ stages:
   - test
 
 include:
-  - remote: "https://raw.githubusercontent.com/Tooark/template-security-scanner/v1.6.0/templates/full-scan.yml"
+  - remote: "https://raw.githubusercontent.com/Tooark/template-security-scanner/v2.0.0/templates/full-scan.yml"
     inputs:
       # --- the job ------------------------------------------------------------
       # Change it to include the template more than once.
@@ -42,7 +42,7 @@ include:
       # Change the repository to pull from a mirror.
       scanner_image: "ghcr.io/tooark/security-scanner"
       # Pin a tag; `latest` makes pipelines non-reproducible.
-      scanner_version: "1.15"
+      scanner_version: "2.1"
       # true lets the pipeline go on when a failure gate trips.
       allow_failure: false
       # Replace to decide when the scan runs.
@@ -98,7 +98,8 @@ include:
       trivy_ignore_unfixed: "false"
       # Fail only on vulnerabilities that have a fix.
       trivy_ignore_unfixed_fail: "true"
-      # "0" turns the Trivy gate off.
+      # "0" keeps Trivy from failing the job, even when it cannot run. It does
+      # not cover the other tools: the variable ARK_EXIT_CODE does.
       trivy_exit_code: "1"
       # json, sarif, table, cyclonedx or spdx-json. Anything but json adds a
       # converted copy next to the JSON report.
@@ -109,7 +110,8 @@ include:
       # Scan through a Trivy server. E.g. "https://trivy.example.com:4954";
       # its token is the masked variable TRIVY_TOKEN.
       trivy_server: ""
-      # Empty picks up a .trivyignore at the project root.
+      # Empty picks up a .trivyignore at the project root. A path that does not
+      # exist fails the scan.
       # E.g. ".security/trivyignore"
       trivy_ignorefile: ""
 
@@ -118,7 +120,8 @@ include:
       hadolint_failure_level: "error"
       # E.g. ".hadolint.yaml"
       hadolint_config: ""
-      # json, tty or sarif.
+      # json, tty or sarif. Anything but json is written next to the JSON
+      # report.
       hadolint_format: "json"
 
       # --- betterleaks --------------------------------------------------------
@@ -127,9 +130,11 @@ include:
       # Share of each secret masked in the report, 0 to 100. Lower it only if
       # the artifact is as restricted as the secrets themselves.
       betterleaks_redact: "100"
-      # E.g. ".betterleaks.toml"
+      # A config in the Betterleaks v2 format. A .betterleaks.toml in the
+      # repository is not loaded unless named here. E.g. ".betterleaks.toml"
       betterleaks_config: ""
-      # Findings already accepted. E.g. ".security/betterleaks-baseline.json"
+      # A betterleaks.json of an earlier scan (v2), whose secrets are
+      # accepted. E.g. ".security/betterleaks-baseline.json"
       betterleaks_baseline: ""
 
       # --- report webhook -----------------------------------------------------
@@ -146,25 +151,23 @@ include:
 
   # --- inputs that belong to other templates ----------------------------------
 
-  - remote: "https://raw.githubusercontent.com/Tooark/template-security-scanner/v1.6.0/templates/repo-scan.yml"
+  - remote: "https://raw.githubusercontent.com/Tooark/template-security-scanner/v2.0.0/templates/repo-scan.yml"
     inputs:
       # Local path or remote repository URL.
       # E.g. "https://gitlab.example.com/my-group/another-project.git"
       target: "$CI_PROJECT_DIR"
 
-  - remote: "https://raw.githubusercontent.com/Tooark/template-security-scanner/v1.6.0/templates/dockerfile-lint.yml"
+  - remote: "https://raw.githubusercontent.com/Tooark/template-security-scanner/v2.0.0/templates/dockerfile-lint.yml"
     inputs:
       # The one Dockerfile to lint.
       dockerfile: "$CI_PROJECT_DIR/Dockerfile"
       # Findings itemized in the job log.
       hadolint_log_max_findings: "20"
 
-  - remote: "https://raw.githubusercontent.com/Tooark/template-security-scanner/v1.6.0/templates/secret-scan.yml"
+  - remote: "https://raw.githubusercontent.com/Tooark/template-security-scanner/v2.0.0/templates/secret-scan.yml"
     inputs:
-      # "true" scans only the working tree and skips the git history.
+      # "true" scans the files of the working tree instead of the history.
       no_git: "false"
-      # json, csv, junit, sarif or template.
-      betterleaks_format: "json"
       # Findings itemized in the job log.
       betterleaks_log_max_findings: "20"
 
@@ -179,6 +182,8 @@ include:
 #                                     which never receives REPORT_TOKEN
 #   TRIVY_USERNAME, TRIVY_PASSWORD    a private registry
 #   TRIVY_TOKEN                       a Trivy server
+#   BETTERLEAKS_FINGERPRINT_HMAC_KEY  keys the fingerprints of the secrets in
+#                                     the report, a plain SHA-256 without it
 #
 # REPORT_HEADERS and REPORT_SBOM_HEADERS (extra request headers, one per line,
 # the second never falling back to the first) belong with them whenever a
@@ -189,5 +194,11 @@ include:
 #   REPORT_HEADERS: "X-Project: $CI_PROJECT_PATH"
 #   # "false" stops a single scan from sending; full-scan always sends.
 #   REPORT_SEND_EACH_SCAN: "false"
+#   # Report only: no tool fails the job, not even one that cannot run. An
+#   # exit code set for one tool (trivy_exit_code, HADOLINT_EXIT_CODE,
+#   # BETTERLEAKS_EXIT_CODE) wins over it.
+#   ARK_EXIT_CODE: "0"
+#   # Secrets already accepted, one fingerprint per line.
+#   BETTERLEAKS_IGNORE_FILE: ".security/betterleaksignore"
 #   # Reuse the cached vulnerability database without refreshing it.
 #   TRIVY_SKIP_DB_UPDATE: "true"

@@ -11,9 +11,9 @@
 # The job is called security:full-scan and runs in the `test` stage, which
 # every pipeline has unless it declares `stages:` without it. It fails when a
 # gate trips: a HIGH or CRITICAL vulnerability that has a fix, a Dockerfile
-# finding at `error` level, or any detected secret. Reports are kept as job
-# artifacts for 7 days.
+# finding at `error` level, or any detected secret. It also fails, with exit
+# code 2, when a tool cannot run. Reports are kept as job artifacts for 7 days.
 # =============================================================================
 include:
   # Always pin a version.
-  - remote: "https://raw.githubusercontent.com/Tooark/template-security-scanner/v1.6.0/templates/full-scan.yml"
+  - remote: "https://raw.githubusercontent.com/Tooark/template-security-scanner/v2.0.0/templates/full-scan.yml"

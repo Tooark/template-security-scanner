@@ -173,11 +173,11 @@ the scanner image tag that every template pins, and the report envelope that
 image writes:
 
 ```text
-COMPONENT_VERSION=1.6.0
+COMPONENT_VERSION=2.0.0
 SCANNER_IMAGE=ghcr.io/tooark/security-scanner
-SCANNER_VERSION=1.15
+SCANNER_VERSION=2.1
 REPORT_SCHEMA=ark-report-tools
-REPORT_VERSION=1.3
+REPORT_VERSION=1.4
 ```
 
 Bumping the scanner image is a three-step change: edit `VERSION` (and
@@ -228,7 +228,7 @@ chore(version): bump the scanner image to 1.10
 - The repository ships a **bilingual README**: `README.md` in English and
   `README.pt-BR.md` in Portuguese, with the language selector at the top.
   **Keep both in sync** — a change in one requires the same change in the
-  other.
+  other. `catalog-mirror/` has the same pair, under the same rule.
 - Every input is documented in the template's `spec:inputs` block, and has a
   row in the README tables. `check-sync.sh` fails when a README misses one.
 - The English README is also the page of the CI/CD Catalog: the mirror syncs

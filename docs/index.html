@@ -1350,7 +1350,9 @@
               É assim que um scanner <strong>bloqueia</strong> um merge: ele
               encontra uma CVE crítica e retorna 1. Isso se chama
               <strong>failure gate</strong>, e boa parte dos inputs deste
-              projeto existe só para você escolher quando o portão fecha.
+              projeto existe só para você escolher quando o portão fecha. O
+              código 2 é outra coisa: uma ferramenta não conseguiu rodar, e o
+              scan ficou incompleto.
             </p>
 
             <div class="gates">
@@ -1385,7 +1387,10 @@
               Existe um meio-termo: <code>allow_failure: true</code> mantém
               todos os gates, mas deixa o pipeline seguir — o job termina em
               alerta em vez de falha. Útil para adotar o scanner em um projeto
-              legado sem travar todo mundo no primeiro dia.
+              legado sem travar todo mundo no primeiro dia. Para o job passar em
+              vez de alertar, a variável de CI/CD
+              <code>ARK_EXIT_CODE: "0"</code> cobre as três ferramentas de uma
+              vez; o <code>trivy_exit_code</code> só vale para o Trivy.
             </p>
           </div>
 
@@ -1454,7 +1459,9 @@
               That is how a scanner <strong>blocks</strong> a merge: it finds a
               critical CVE and returns 1. This is called a
               <strong>failure gate</strong>, and much of this project's input
-              surface exists only so you can choose when the gate closes.
+              surface exists only so you can choose when the gate closes. Code 2
+              is something else: a tool could not run, and the scan is
+              incomplete.
             </p>
 
             <div class="gates">
@@ -1489,7 +1496,10 @@
               There is a middle ground: <code>allow_failure: true</code> keeps
               every gate but lets the pipeline continue — the job ends in a
               warning instead of a failure. Useful for adopting the scanner in a
-              legacy project without blocking everyone on day one.
+              legacy project without blocking everyone on day one. To have the
+              job pass instead of warn, the CI/CD variable
+              <code>ARK_EXIT_CODE: "0"</code> covers the three tools at once;
+              <code>trivy_exit_code</code> is about Trivy alone.
             </p>
           </div>
         </section>
@@ -1593,7 +1603,10 @@
                   </tr>
                   <tr>
                     <td><code>secret-scan</code></td>
-                    <td>Segredos na árvore de trabalho e no histórico</td>
+                    <td>
+                      Segredos no histórico do git ou, com
+                      <code>no_git</code>, nos arquivos
+                    </td>
                     <td>Betterleaks</td>
                   </tr>
                 </tbody>
@@ -1711,7 +1724,10 @@
                   </tr>
                   <tr>
                     <td><code>secret-scan</code></td>
-                    <td>Secrets in the working tree and in the history</td>
+                    <td>
+                      Secrets in the git history or, with <code>no_git</code>,
+                      in the files
+                    </td>
                     <td>Betterleaks</td>
                   </tr>
                 </tbody>
@@ -2217,7 +2233,7 @@
             <p>
               É a assinatura de função pública da biblioteca: o contrato com
               quem consome, e mudá-la quebra gente. Um template declara de 18 a
-              42 inputs, e só um é obrigatório: o <code>image</code> do
+              41 inputs, e só um é obrigatório: o <code>image</code> do
               <code>image-scan</code>. <code>type:</code>,
               <code>options:</code> e <code>regex:</code> restringem o valor, e
               o GitLab confere antes de o pipeline existir.
@@ -2358,7 +2374,7 @@ ark-tools "$@"</code></pre>
             <p>
               It is the library's public function signature: the contract with
               consumers, and changing it breaks people. A template declares 18
-              to 42 inputs, and only one is required: <code>image</code> in
+              to 41 inputs, and only one is required: <code>image</code> in
               <code>image-scan</code>. <code>type:</code>,
               <code>options:</code> and <code>regex:</code> constrain the value,
               and GitLab checks them before the pipeline exists.
@@ -2501,7 +2517,8 @@ ark-tools "$@"</code></pre>
                 <strong
                   >O <code>script</code> chama o <code>ark-tools</code></strong
                 >, no mesmo shell: o runner junta os dois blocos em um script
-                só. O exit code decide o job — diferente de zero é gate fechado.
+                só. O exit code decide o job: 1 é gate fechado, 2 é ferramenta
+                que não conseguiu rodar.
               </li>
               <li>
                 <strong>O runner guarda o que sobra.</strong> Os relatórios
@@ -2594,8 +2611,8 @@ ark-tools "$@"</code></pre>
               <li>
                 <strong><code>script</code> calls <code>ark-tools</code></strong
                 >, in the same shell: the runner joins the two blocks into one
-                script. The exit code decides the job — non-zero means a gate
-                tripped.
+                script. The exit code decides the job: 1 means a gate tripped, 2
+                that a tool could not run.
               </li>
               <li>
                 <strong>The runner keeps what is left.</strong> The reports
@@ -2687,14 +2704,17 @@ ark-tools "$@"</code></pre>
               no catálogo. Não há tags flutuantes no espelho: o catálogo resolve
               sozinho <code>@{{COMPONENT_MINOR}}</code> e
               <code>@{{COMPONENT_MAJOR}}</code> para a versão mais nova
-              publicada.
+              publicada daquela linha. Uma major nova entra no catálogo do mesmo
+              jeito, mas só chega a um projeto quando alguém edita o include.
             </p>
 
             <p>
               O GitHub continua sendo a fonte da verdade; nada é escrito no
               espelho. Como está, ele exige GitLab 18.0, porque o
               <code>release</code> roda <code>glab</code>; o README da pasta
-              traz a configuração inicial.
+              traz a configuração inicial. O espelho copia os templates, não a
+              imagem do scanner: quem a puxa de um registry próprio precisa
+              levar a tag nova para lá antes de atualizar.
             </p>
 
             <div class="note">
@@ -2733,14 +2753,18 @@ ark-tools "$@"</code></pre>
               expects. Each tag starts the <code>release</code> job, which
               publishes it to the catalog. The mirror has no floating tags: the
               catalog itself resolves <code>@{{COMPONENT_MINOR}}</code> and
-              <code>@{{COMPONENT_MAJOR}}</code> to the newest version published.
+              <code>@{{COMPONENT_MAJOR}}</code> to the newest version published
+              of that line. A new major enters the catalog the same way, but
+              reaches a project only when someone edits its include.
             </p>
 
             <p>
               GitHub stays the source of truth; nothing is authored in the
               mirror. As shipped it needs GitLab 18.0, because
               <code>release</code> runs <code>glab</code>; the README in the
-              folder has the one-time setup.
+              folder has the one-time setup. The mirror copies the templates, not
+              the scanner image: whoever pulls that from a registry of their own
+              has to bring the new tag there before upgrading.
             </p>
 
             <div class="note">
@@ -2768,9 +2792,9 @@ ark-tools "$@"</code></pre>
             <p>
               A mesma versão do scanner aparece em
               <strong>sete lugares</strong>: o default de
-              <code>scanner_version</code> de cada template. Atualizar de
-              <code>{{SCANNER_VERSION}}</code> para <code>2.0</code> e esquecer
-              um deles significa um scan rodando versão antiga silenciosamente.
+              <code>scanner_version</code> de cada template. Trocar
+              <code>{{SCANNER_VERSION}}</code> pela próxima e esquecer um deles
+              significa um scan rodando versão antiga silenciosamente.
               YAML não tem compilador; ninguém percebe.
             </p>
 
@@ -2887,9 +2911,9 @@ shellcheck -s bash scripts/*.sh tests/*.sh</code></pre>
             <p>
               The same scanner version appears in <strong>seven places</strong>:
               the default of <code>scanner_version</code> in each template.
-              Updating from <code>{{SCANNER_VERSION}}</code> to
-              <code>2.0</code> and forgetting one of them means a scan silently
-              running the old version. YAML has no compiler; nobody notices.
+              Replacing <code>{{SCANNER_VERSION}}</code> with the next one and
+              forgetting one of them means a scan silently running the old
+              version. YAML has no compiler; nobody notices.
             </p>
 
             <h3>The solution</h3>
@@ -3334,9 +3358,9 @@ shellcheck -s bash scripts/*.sh tests/*.sh</code></pre>
               <span class="label">Falha silenciosa</span>
               <p>
                 Com clone raso, o Betterleaks não vê quase nada
-                <strong>e não reclama</strong>. O job passa verde e você acha
-                que está protegido. Por isso os templates que leem o histórico
-                forçam profundidade completa.
+                <strong>e só avisa em uma linha do log</strong>. O job passa
+                verde e você acha que está protegido. Por isso os templates que
+                leem o histórico forçam profundidade completa.
               </p>
             </div>
 
@@ -3361,7 +3385,10 @@ shellcheck -s bash scripts/*.sh tests/*.sh</code></pre>
               coloca os achados do Trivy no relatório. Artifacts são baixáveis
               por qualquer um com acesso de leitura ao projeto. O default é
               redação de 100%, e o log imprime apenas regra, arquivo, linha e
-              commit curto — nunca o segredo.
+              commit curto — nunca o segredo. Mesmo redigido, ele deixa no
+              relatório o próprio SHA-256: a variável mascarada
+              <code>BETTERLEAKS_FINGERPRINT_HMAC_KEY</code> troca esse hash por
+              um com chave.
             </p>
 
             <h3>Duas pegadinhas menores</h3>
@@ -3472,9 +3499,9 @@ shellcheck -s bash scripts/*.sh tests/*.sh</code></pre>
               <span class="label">Silent failure</span>
               <p>
                 With a shallow clone, Betterleaks sees almost nothing
-                <strong>and does not complain</strong>. The job passes green and
-                you believe you are protected. That is why the templates that
-                read the history force full depth.
+                <strong>and says so in one line of the log</strong>. The job
+                passes green and you believe you are protected. That is why the
+                templates that read the history force full depth.
               </p>
             </div>
 
@@ -3498,7 +3525,10 @@ shellcheck -s bash scripts/*.sh tests/*.sh</code></pre>
               <code>trivy_scanners</code> puts Trivy's findings in the report.
               Artifacts are downloadable by anyone with read access to the
               project. The default is 100% redaction, and the log prints only
-              rule, file, line and short commit — never the secret.
+              rule, file, line and short commit — never the secret. Even
+              redacted, it leaves its plain SHA-256 in the report: the masked
+              variable <code>BETTERLEAKS_FINGERPRINT_HMAC_KEY</code> replaces
+              that with a keyed hash.
             </p>
 
             <h3>Two smaller gotchas</h3>

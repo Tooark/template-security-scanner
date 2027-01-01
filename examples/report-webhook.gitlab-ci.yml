@@ -2,7 +2,7 @@
 # Sending the report to a collector.
 # -----------------------------------------------------------------------------
 # Every scan POSTs its ark-report-tools envelope to every URL in `report_url`
-# when it finishes, whether or not a gate failed the job:
+# when it finishes, whether a gate failed the job or a tool could not run:
 #
 #   POST <report_url>
 #   Content-Type: application/json
@@ -13,8 +13,9 @@
 # full-scan-report.json for full-scan, ark-report-<command>.json for the other
 # scans. The two are not shaped alike: full-scan carries its steps under
 # `results`, a single scan carries its one result under `report`. A collector
-# that receives both tells them apart by the `command` field. Any 2xx answer
-# counts as delivered.
+# that receives both tells them apart by the `command` field. An empty result
+# is a clean one only with `scan_status: "success"`: "failed" means a tool did
+# not run. Any 2xx answer counts as delivered.
 #
 # The URL is an input, so it shows in the rendered pipeline and in the job log.
 # The token is a secret, so it is never an input and never in this file: add
@@ -33,7 +34,7 @@ include:
   # full-scan sends one consolidated report once every step is done, never one
   # per step.
   # ---------------------------------------------------------------------------
-  - remote: "https://raw.githubusercontent.com/Tooark/template-security-scanner/v1.6.0/templates/full-scan.yml"
+  - remote: "https://raw.githubusercontent.com/Tooark/template-security-scanner/v2.0.0/templates/full-scan.yml"
     inputs:
       # Comma-separated: every URL receives the same body, the same token and
       # the same headers.
@@ -48,7 +49,7 @@ include:
   # A single scan sends its own report the same way: `report_url` is all it
   # takes. This one runs from a pipeline schedule (Build > Pipeline schedules).
   # ---------------------------------------------------------------------------
-  - remote: "https://raw.githubusercontent.com/Tooark/template-security-scanner/v1.6.0/templates/secret-scan.yml"
+  - remote: "https://raw.githubusercontent.com/Tooark/template-security-scanner/v2.0.0/templates/secret-scan.yml"
     inputs:
       job_name: "security:weekly-secrets"
       report_url: "https://security-hub.example.com/api/reports"
